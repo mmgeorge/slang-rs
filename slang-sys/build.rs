@@ -50,7 +50,7 @@ fn main() {
 				| bindgen::CodegenConfig::TYPES
 				| bindgen::CodegenConfig::VARS,
 		)
-		.parse_callbacks(Box::new(ParseCallback {}))
+		.parse_callbacks(Box::new(ParseCallback::default()))
 		.default_enum_style(bindgen::EnumVariation::Rust {
 			non_exhaustive: false,
 		})
@@ -65,10 +65,24 @@ fn main() {
 		.expect("Couldn't write bindings.");
 }
 
-#[derive(Debug)]
-struct ParseCallback {}
+#[derive(Debug, Default)]
+struct ParseCallback {
+	cargo: bindgen::CargoCallbacks,
+}
 
 impl bindgen::callbacks::ParseCallbacks for ParseCallback {
+	fn header_file(&self, filename: &str) {
+		bindgen::callbacks::ParseCallbacks::header_file(&self.cargo, filename);
+	}
+
+	fn include_file(&self, filename: &str) {
+		bindgen::callbacks::ParseCallbacks::include_file(&self.cargo, filename);
+	}
+
+	fn read_env_var(&self, key: &str) {
+		bindgen::callbacks::ParseCallbacks::read_env_var(&self.cargo, key);
+	}
+
 	fn enum_variant_name(
 		&self,
 		enum_name: Option<&str>,
