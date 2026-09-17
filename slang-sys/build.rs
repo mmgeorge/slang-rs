@@ -2,6 +2,10 @@ extern crate bindgen;
 
 use std::env;
 
+#[cfg(windows)]
+#[path = "build_support/windows.rs"]
+mod windows;
+
 fn main() {
 	println!("cargo:rerun-if-env-changed=SLANG_DIR");
 	println!("cargo:rerun-if-env-changed=SLANG_INCLUDE_DIR");
@@ -36,7 +40,7 @@ fn main() {
 
 	let out_dir = env::var("OUT_DIR").expect("Couldn't determine output directory.");
 
-	bindgen::builder()
+	let builder = bindgen::builder()
 		.header(format!("{include_dir}/slang.h").as_str())
 		.clang_arg("-v")
 		.clang_arg("-xc++")
@@ -51,6 +55,7 @@ fn main() {
 				| bindgen::CodegenConfig::TYPES
 				| bindgen::CodegenConfig::VARS,
 		)
+		.parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
 		.parse_callbacks(Box::new(ParseCallback {}))
 		.default_enum_style(bindgen::EnumVariation::Rust {
 			non_exhaustive: false,
@@ -59,7 +64,15 @@ fn main() {
 		.constified_enum("SlangCapabilityID")
 		.vtable_generation(true)
 		.layout_tests(false)
-		.derive_copy(true)
+		.derive_copy(true);
+
+	#[cfg(windows)]
+	let builder = builder.clang_args(
+		windows::clang_arguments(&env::var("TARGET").expect("Cargo did not provide TARGET"))
+			.unwrap_or_else(|error| panic!("Couldn't configure Windows headers: {error}")),
+	);
+
+	builder
 		.generate()
 		.expect("Couldn't generate bindings.")
 		.write_to_file(format!("{out_dir}/bindings.rs").as_str())
